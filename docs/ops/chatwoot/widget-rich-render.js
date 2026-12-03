@@ -165,6 +165,24 @@
     return cellSets.map(function (cells) { return toRecord(cells, null); });
   }
 
+  /* <p> 里靠 <br> / 换行堆出来的逐行文本 → 记录。
+     模型走「1. 2. 3.」时是 <ol>，走纯文本时是 <p>+<br>，两种都要接。
+     同样要求每行 ≥3 格，避免把普通多行话术吃掉。 */
+  function fromParagraph(p) {
+    if (p.querySelector("table, ul, ol")) return null;
+    var lines = String(p.innerText || p.textContent || "")
+      .split(/\n+/)
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean);
+    if (lines.length < 2) return null;
+    var cellSets = lines.map(function (line) {
+      return line.split(SEP_RE).map(function (s) { return s.trim(); }).filter(Boolean);
+    });
+    var ok = cellSets.every(function (cells) { return cells.length >= 3; });
+    if (!ok) return null;
+    return cellSets.map(function (cells) { return toRecord(cells, null); });
+  }
+
   /* 列表上方的「订单号 ｜ 下单时间 ｜ 金额 ｜ 状态」表头段落：拆成卡片后是噪音 */
   function dropHeaderParagraph(node) {
     var prev = node.previousElementSibling;
@@ -187,12 +205,20 @@
       table.replaceWith(renderList(records));
     });
 
-    var lists = root.querySelectorAll(".message-content ul");
+    var lists = root.querySelectorAll(".message-content ul, .message-content ol");
     Array.prototype.forEach.call(lists, function (list) {
       var records = fromList(list);
       if (!records) return;
       dropHeaderParagraph(list);
       list.replaceWith(renderList(records));
+    });
+
+    // <p>+<br> 形态：模型没走列表标记时的逐行文本
+    var paragraphs = root.querySelectorAll(".message-content p");
+    Array.prototype.forEach.call(paragraphs, function (p) {
+      var records = fromParagraph(p);
+      if (!records) return;
+      p.replaceWith(renderList(records));
     });
   }
 
@@ -221,7 +247,7 @@
       for (var j = 0; j < added.length; j++) {
         var node = added[j];
         if (node.nodeType !== 1) continue;
-        if (node.matches && node.matches(".message-content table, .message-content ul")) {
+        if (node.matches && node.matches(".message-content table, .message-content ul, .message-content ol")) {
           queue(node.parentElement || node);
         } else if (node.querySelector && node.querySelector(".message-content")) {
           queue(node);
