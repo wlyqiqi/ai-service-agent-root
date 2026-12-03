@@ -13,11 +13,15 @@
   （``handoff-spec`` §1.4 / ADR-0002）。
 
 出站文案与落库文案同源：有 ``success_spec`` 用短 followup，否则用 ``done.final``。
+同源之外还同形：文案在这里过一次 ``outbound_format.flatten_markdown_tables``，
+因为客户端不渲染 Markdown 表格（表格降级见该模块 docstring）。
 """
 
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
+
+from ai_service_agent.harness.outbound_format import flatten_markdown_tables
 
 # SSE 对外提示码（event-spec）：AI 回合被切走时 /chat 用它告知客户端。
 MODE_CHANGED_NOTICE = "ModeChanged"
@@ -69,6 +73,8 @@ def decide_delivery(
         )
 
     text = success_spec.followup if success_spec is not None else final
+    # 客户端不渲染表格：落库与出站用同一份降级后的文案，历史与气泡不会各说一套。
+    text = flatten_markdown_tables(text)
     if not text:
         return DeliveryDecision()
 
