@@ -185,3 +185,70 @@ curl -s -o /dev/null -w "%{http_code}\n" -X OPTIONS "http://127.0.0.1:8766/appro
 
 截图：`docs/ops/chatwoot/approval-card-live.png`（坐席端卡片）、
 `approval-decide-page.png` / `approval-decide-reject.png` / `approval-decide-expired.png`。
+
+---
+
+## 8. 客户侧消息富渲染（`widget-rich-render.{js,css}`，2026-12-03）
+
+订单列表在 350px 气泡里原本是**四列表格**（或 `｜` 逐行列表）：Chatwoot 会渲染 `<table>`，
+但 Widget 没有任何单元格内边距规则，于是 `ORD-REFUND-1已付款2026-09-12 SGD 199.00` 粘成一串。
+不是模型答错，是渲染层缺样式与结构。
+
+### 8.1 落地方式
+
+| 项 | 值 |
+|---|---|
+| 源文件 | `docs/ops/chatwoot/widget-rich-render.js` / `.css` |
+| 容器内路径 | `/app/public/chengyuan/widget-rich-render.{js,css}`（只读挂载） |
+| layout 引用 | `/app/app/views/widgets/show.html.erb`（覆盖副本 `z2/widgets-show.html.erb`）追加一行 `<link>` + 一行 `<script defer>` |
+| compose | 同目录 `docker-compose.yml` 追加两个 volume |
+| 生效 | `docker compose -p chatwoot -f docker-compose.yml up -d chatwoot`（Recreate ≈ 10s 就绪） |
+| 回滚 | 去掉两个挂载 + 两行引用后 `up -d chatwoot`（消息退回原生 Markdown 渲染，不会白屏） |
+
+⚠️ **两份要同步**：仓库那份是源，`D:/AI_Project/AI客服Demo/harness/chatwoot/` 是挂载副本。
+
+### 8.2 规则
+
+只作用于客户侧 `.message-content`（气泡正文），不碰表单、结果卡、坐席视图。
+
+| 输入 | 处理 |
+|---|---|
+| ≥3 列表格（含 `thead`） | 拆成卡片；列角色按表头识别（状态/金额/时间/订单/商品） |
+| 每行 ≥3 格的 `｜` 列表 | 拆成卡片；无表头时按内容猜（状态词表 → 日期 → 金额 → 首列当单号） |
+| 2 列及以下表格 | 不拆，补表格排版（padding / 分隔线 / 隔行底色） |
+| 列表上方的 `**订单号 ｜ ...**` 表头段落 | 删除（拆卡后是噪音） |
+| 认不出的结构 | 原样保留，宁可不变也不乱改 |
+
+卡片：单号等宽字体 + 状态胶囊（成功绿 / 进行中蓝 / 待处理琥珀 / 异常红，按状态词表着色）+
+第二行「日期 · 金额」。全部用 DOM API 构建，不拼 `innerHTML`（消息内容来自模型）。
+
+幂等：容器打 `data-cy-records`；Vue 重渲染换掉节点后由 `MutationObserver` 补回。
+
+### 8.3 与服务端整形的分工
+
+- 服务端（`outbound_format.flatten_markdown_tables`）负责**不让表格进气泡**，并把格式统一成
+  「加粗表头 + `｜` 逐行列表」——落库与出站同形，历史里也是这个格式；
+- 客户端（本节）负责**把逐行列表/历史表格变成卡片**，即视觉层。
+
+两层互不依赖：服务端没生效（老消息、老进程）时客户端照样把表格还原成卡片；
+客户端脚本没加载时，服务端整形保证仍有可读的逐行文本。
+
+### 8.4 验证
+
+```bash
+# 静态资源与注入
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/chengyuan/widget-rich-render.js
+curl -s "http://localhost:3000/widget?website_token=<token>" | grep -c widget-rich-render   # 2
+```
+
+Playwright（真实 Widget）：登录 landing → 打开客服 → 打开含订单表的历史会话，
+断言 `.cy-rec` 数量等于表格行数、`table` 归零。2026-12-03 实测：3 个会话共 15 张卡，0 个残留表格。
+
+`｜` 列表路径用本地 harness 验证（`tmp/harness.html`，同 DOM 结构）：
+3 行列表 + 2 行表格 → 5 张卡、表头段落被删、2 列信息表保持表格。
+
+### 8.5 已知边界
+
+- 只覆盖客户侧 Widget；坐席端 Dashboard 是另一套 bundle（审批卡走 `seat-approval.*`）。
+- 卡片是纯展示，不可点；要「点一下就问详情」需要改 `ChatFooter` 的输入框状态，另议。
+- 未做 `prefers-color-scheme` 分支，与 `widget-commercial.css` 一致锁定浅色暖橙。
