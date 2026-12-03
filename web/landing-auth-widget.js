@@ -357,18 +357,26 @@
         return false;
       }
 
-      // Do NOT reset() here: reset() spins up a fresh anonymous Contact and races
-      // past setUser (hmac_mandatory → identifier stays null → Runtime skips graph).
-      // Only clear prior Widget keys when binding a different identifier.
+      // Widget 的 contact / conversation 存在 iframe 自己的源（Chatwoot 域名）里，
+      // 落地页清 localStorage 清不到它；SDK 的 cw_user_* 也只写 Cookie 哈希。
+      // 因此用落地页自己的存储记住「上次绑定到哪个账号」：账号变了必须先 reset
+      // 掉上一位的 contact/conversation，否则会出现「张伟登录、继续用宋悦懿的会话」。
+      const boundKey = `cw_bound_identifier_${websiteToken}`;
+      let boundIdentifier = null;
       try {
-        const prev = window.localStorage.getItem(`cw_user_${websiteToken}`);
-        if (prev && prev !== userId) {
-          Object.keys(window.localStorage)
-            .filter((k) => k.includes(websiteToken) || k.startsWith("cw_"))
-            .forEach((k) => window.localStorage.removeItem(k));
-        }
+        boundIdentifier = window.localStorage.getItem(boundKey);
       } catch (error) {
         /* private mode */
+      }
+      if (boundIdentifier !== userId) {
+        try {
+          window.$chatwoot.reset();
+        } catch (error) {
+          /* 老版本 SDK 没有 reset */
+        }
+        // reset 会先落一个匿名 contact，等 iframe 处理完再绑身份；
+        // hmac_mandatory 下立即 setUser 有可能停在匿名态（Runtime 会跳过 Graph）。
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
       }
 
       window.$chatwoot.setUser(userId, {
@@ -376,6 +384,11 @@
         email: `${userId}@chengyuan.local`,
         identifier_hash: hash
       });
+      try {
+        window.localStorage.setItem(boundKey, userId);
+      } catch (error) {
+        /* private mode */
+      }
       // Identity must land before the thread opens; otherwise AgentBot sees nil identifier.
       await new Promise((resolve) => window.setTimeout(resolve, 500));
 
@@ -467,6 +480,14 @@
     stopModePoll();
     updateSession();
     updateServiceStatus("", "");
+    // 退出后清掉绑定记录，下次登录（可能是另一个账号）一定重新 reset + 绑身份
+    try {
+      Object.keys(window.localStorage)
+        .filter((key) => key.startsWith("cw_bound_identifier_"))
+        .forEach((key) => window.localStorage.removeItem(key));
+    } catch (error) {
+      /* private mode */
+    }
     if (window.$chatwoot) {
       window.$chatwoot.reset();
       window.$chatwoot.toggleBubbleVisibility("hide");
