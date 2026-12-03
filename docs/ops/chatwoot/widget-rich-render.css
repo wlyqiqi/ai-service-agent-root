@@ -1,0 +1,151 @@
+/* 澄元 · Widget 富渲染样式（配合 widget-rich-render.js）
+ *
+ * 作用域限定在 `.message-content`（客户侧气泡正文），不影响表单、结果卡、坐席视图。
+ * 配色沿用 widget-commercial.css 的暖橙 / 米白体系，不引入第二套主色。
+ * 结构：.cy-records > .cy-rec > (.cy-rec__top > .cy-rec__head + .cy-rec__pill) + .cy-rec__meta
+ */
+
+.message-content .cy-records {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+
+.message-content .cy-rec {
+  padding: 9px 11px;
+  border: 1px solid #eee2d2;
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.message-content .cy-rec__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.message-content .cy-rec__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 单号用等宽：ORD-10086 / ORD-REFUND-1 这类串最容易看错位 */
+.message-content .cy-rec__id {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #2a211b;
+  overflow-wrap: anywhere;
+}
+
+.message-content .cy-rec__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2a211b;
+}
+
+.message-content .cy-rec__pill {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid #e6d8c6;
+  border-radius: 999px;
+  background: #f6efe5;
+  color: #6f6357;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.message-content .cy-rec__pill--ok {
+  border-color: #d5e6da;
+  background: #eaf3ec;
+  color: #3f6b4d;
+}
+
+.message-content .cy-rec__pill--info {
+  border-color: #d6e2ef;
+  background: #eaf0f7;
+  color: #3c5b7d;
+}
+
+.message-content .cy-rec__pill--wait {
+  border-color: #f0dfc2;
+  background: #fbf1e0;
+  color: #8a5f18;
+}
+
+.message-content .cy-rec__pill--bad {
+  border-color: #f2d8d0;
+  background: #fbece8;
+  color: #9c4230;
+}
+
+.message-content .cy-rec__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #6f6357;
+}
+
+.message-content .cy-rec__amt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #2a211b;
+}
+
+.message-content .cy-rec__dot {
+  color: #c9b8a4;
+}
+
+/* 2 列及以下的表格不拆卡，但也要有正常呼吸感（默认渲染零内边距，会粘成一片） */
+.message-content table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.message-content thead th {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e6d8c6;
+  color: #8a7a68;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.message-content tbody td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f3e9db;
+  vertical-align: top;
+}
+
+.message-content tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.message-content tbody tr:nth-child(even) {
+  background: #fdf8f1;
+}
+
+@media (max-width: 380px) {
+  .message-content .cy-rec__id {
+    font-size: 12px;
+  }
+
+  .message-content .cy-rec__meta {
+    font-size: 11px;
+  }
+}
