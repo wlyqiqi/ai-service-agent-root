@@ -15,6 +15,7 @@ graphify-out/
 tmp/
 .deepeval/
 .workbuddy-ai/
+.workbuddy/
 
 # Compiled
 *.pyc
